@@ -40,6 +40,19 @@ const toNum = (v) => (v == null || v === '' || Number.isNaN(Number(String(v).rep
 const toResult = (v) => (v === 'ผ่าน' ? 'pass' : v === 'ไม่ผ่าน' ? 'fail' : null);
 const isUrl = (v) => /^https?:\/\//i.test(v || '');
 
+// ชื่อย่อ CPO สำหรับกรอบสี่เหลี่ยมในรายการคำร้อง (ไม่เกิน 5 ตัว): ชื่อบริษัทถ้าสั้นพอ ไม่งั้นคำแรก
+// (SPARK EV → SPARK, ALT_RVIM → ALT) และถ้าคำแรกยังยาวใช้ 3 ตัวแรก (iGreen+ → IGR) · บริษัท "Etc." ใช้ชื่อแพลตฟอร์มแทน
+function cpoShort(company, platform) {
+  const abbr = (v) => {
+    const t = String(v || '').trim();
+    if (!t) return '';
+    if (t.length <= 5) return t.toUpperCase();
+    const w = t.split(/[\s_]+/)[0].replace(/[^0-9A-Za-zก-๙]/g, '');
+    return (w.length <= 5 ? w : w.slice(0, 3)).toUpperCase();
+  };
+  return company && !/^etc\.?$/i.test(company) ? abbr(company) : abbr(platform);
+}
+
 function splitProduct(text) {
   if (!text) return null;
   const parts = text.split(' ');
@@ -146,7 +159,9 @@ function splitProduct(text) {
     }
 
     const met = (n) => evidence.some((e) => e.cond === n && e.result !== 'fail');
-    const allMet = met(1) && met(2) && met(3);
+    // PEA VOLTA Platform ผ่านเงื่อนไข 3 โดยไม่ต้องทดสอบ CPO (หนังสือ กบท.(บย)683/2567) — ตรงกับ VOLTA() ใน server/index.js
+    const volta = /volta/i.test(x.platform || '');
+    const allMet = met(1) && met(2) && (met(3) || volta);
     const gotLow = /ได้รับอัตรา Low/.test(x.next_step || '') && x.low_date;
     const status = gotLow ? 'completed' : allMet ? 'ready' : 'pending';
     const condDates = evidence.filter((e) => e.cond >= 1 && e.cond <= 3).map((e) => e.date).filter(Boolean).sort();
@@ -171,7 +186,8 @@ function splitProduct(text) {
       } } : {}),
       chargers: x.chargers.map(({ registration, ...c }) => c),
       equipment: [],
-      cpo: { system_name: x.platform || '', provider: x.company || '' },
+      cpo: volta ? { platform: 'volta', system_name: 'PEA VOLTA', short: 'VOLTA', provider: 'การไฟฟ้าส่วนภูมิภาค (กฟภ.)', network_operator: x.company || '' }
+        : { ...(x.platform ? { platform: 'other' } : {}), system_name: x.platform || '', short: cpoShort(x.company, x.platform), provider: x.company || '' },
       safety_test: x.safety.doc || x.safety.iec60364 ? {
         url: isUrl(x.safety.doc) ? x.safety.doc : null, doc_no: isUrl(x.safety.doc) ? null : x.safety.doc,
         date: x.safety.date, iec60364: x.safety.iec60364, iec61851: x.safety.iec61851,

@@ -189,9 +189,10 @@ function isVolta(data) {
   const cpo = (typeof data === 'string' ? JSON.parse(data || '{}') : data || {}).cpo || {};
   return cpo.platform ? cpo.platform === 'volta' : /volta/i.test(cpo.system_name || '');
 }
-// ชื่อย่อ CPO สำหรับกรอบสี่เหลี่ยมในรายการคำร้อง (ข้อมูลเก่าใช้ชื่อย่อบริษัทที่นำเข้าจาก Excel)
+// ชื่อย่อ CPO สำหรับกรอบสี่เหลี่ยมในรายการคำร้อง (ข้อมูลเก่าใช้ชื่อย่อบริษัทที่นำเข้าจาก Excel ยกเว้น "Etc." ซึ่งไม่ใช่ชื่อ)
 const CPO_SHORT = (alias = 'a') => `CASE WHEN ${VOLTA(alias)} THEN 'VOLTA'
-  ELSE COALESCE(NULLIF(json_extract(${alias}.data, '$.cpo.short'), ''), ${alias}.company) END`;
+  ELSE COALESCE(NULLIF(json_extract(${alias}.data, '$.cpo.short'), ''),
+    CASE WHEN ${alias}.company LIKE 'etc%' THEN NULL ELSE ${alias}.company END) END`;
 
 // เงื่อนไขครบ = มีหลักฐานอย่างน้อย 1 รายการที่ผลไม่ใช่ "ไม่ผ่าน" (เงื่อนไข 3: หรือใช้ PEA VOLTA)
 const MET = (n, alias = 'a') =>
@@ -413,7 +414,7 @@ function listApplications(user, q = {}) {
     WHERE ${where.join(' AND ')}
     ORDER BY CASE a.status WHEN 'ready' THEN 0 WHEN 'pending' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END,
              COALESCE(a.request_date, a.created_at) DESC, a.id DESC
-    LIMIT 2000`).all(...params).map((r) => ({ ...r, c1: !!r.c1, c2: !!r.c2, c3: !!r.c3, volta: !!r.volta, paid: !!r.paid }));
+    LIMIT 20000`).all(...params).map((r) => ({ ...r, c1: !!r.c1, c2: !!r.c2, c3: !!r.c3, volta: !!r.volta, paid: !!r.paid }));
 }
 
 // ---------------------------------------------------------------- applications
