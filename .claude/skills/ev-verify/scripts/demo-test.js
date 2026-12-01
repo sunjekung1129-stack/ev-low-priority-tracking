@@ -91,6 +91,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const xb = new Uint8Array(await xr.arrayBuffer());
     res.csv = [xr.status, (xr.headers.get('content-type') || '').includes('spreadsheetml'), xb[0] === 0x50 && xb[1] === 0x4b, xb.length];
     res.stats = (await j('GET', '/api/stats?scope=all')).b.total;
+    const work = (await j('GET', '/api/my-work')).b;
+    res.work = [work.tasks.map((t) => t.key).join(','), work.tasks.every((t) => t.items.every((i) => i.office === 'กฟจ.เชียงใหม่' && Number.isInteger(i.days)))];
     const docs = (await j('GET', '/api/documents')).b;
     const docFile = docs[0] ? await fetch(`/api/documents/${docs[0].id}/file`) : null;
     res.docs = [docs.length, docFile && docFile.status, docFile && (await docFile.arrayBuffer()).byteLength];
@@ -104,6 +106,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('เงื่อนไข 2 (ลิงก์) ได้ · เงื่อนไข 1 ใส่เลขที่หนังสืออย่างเดียวไม่ได้ · เงื่อนไข 3 โดย กฟส. ไม่ได้', r.ev2 === 201 && r.ev2docOnly === 400 && r.ev3byField === 403, `${r.ev2} ${r.ev2docOnly} ${r.ev3byField}`);
   check('รับคำร้องใหม่พร้อม PDF', r.create[0] === 201, JSON.stringify(r.create));
   check('Export Excel (.xlsx) + สถิติ', r.csv[0] === 200 && r.csv[1] && r.csv[2] && r.csv[3] > 3000 && r.stats === 41, `${JSON.stringify(r.csv)} ${r.stats}`);
+  check('งานของฉัน (กฟส.): งานตามบทบาท เฉพาะพื้นที่ตนเอง', r.work[0] === 'payment,c1,c2,low,safety' && r.work[1], JSON.stringify(r.work));
   check('เอกสารตัวอย่าง 5 รายการ (รวมหนังสือ PEA VOLTA) เปิดไฟล์ได้', r.docs[0] === 5 && r.docs[1] === 200 && r.docs[2] > 300, JSON.stringify(r.docs));
 
   // ข้อมูลยังอยู่หลังรีโหลด (IndexedDB)
