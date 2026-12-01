@@ -265,6 +265,7 @@ async function main() {
 
   // หน้าเว็บ: ใช้ไฟล์ชุดเดียวกับระบบจริง
   for (const f of ['app.js', 'styles.css']) fs.copyFileSync(path.join(ROOT, 'public', f), path.join(OUT, f));
+  fs.cpSync(path.join(ROOT, 'public', 'img'), path.join(OUT, 'img'), { recursive: true }); // รูปภาพของหน้าเว็บ (เช่น พื้นหลังหน้าเข้าสู่ระบบ)
   for (const f of ['db.js', 'index.js', 'google-sync.js']) fs.copyFileSync(path.join(ROOT, 'server', f), path.join(OUT, 'server', f));
   fs.copyFileSync(path.join(ROOT, 'google-apps-script', 'Code.gs'), path.join(OUT, 'google-apps-script', 'Code.gs'));
   fs.copyFileSync(path.join(__dirname, 'boot.js'), path.join(OUT, 'boot.js'));
