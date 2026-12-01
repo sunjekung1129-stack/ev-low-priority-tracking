@@ -442,6 +442,45 @@ app.get('/api/stats', requireAuth, (req, res) => {
   });
 });
 
+// ---------------------------------------------------------------- งานของฉัน: งานค้างที่ผู้ใช้ทำได้เองตอนนี้ (ตามบทบาทและพื้นที่)
+// เงื่อนไข 1–3 ต้องชำระค่าทดสอบครบก่อน จึงนับเป็นงานเฉพาะคำร้องที่ชำระครบแล้ว (ที่ยังไม่ชำระอยู่ในงาน "บันทึกเลขที่คำร้อง")
+const NO_SAFETY = "NOT EXISTS (SELECT 1 FROM attachments t WHERE t.application_id = a.id AND t.condition_no = 4)";
+const MY_TASKS = [
+  { key: 'payment', roles: ['field', 'region', 'admin'], title: 'บันทึกเลขที่คำร้องและการชำระค่าทดสอบ',
+    hint: 'ค่าทดสอบความปลอดภัยและค่าทดสอบ CPO ต้องชำระครบก่อน จึงบันทึกเงื่อนไข 1–3 ได้',
+    where: () => `a.status = 'pending' AND NOT ${PAID()}` },
+  { key: 'c1', roles: ['field', 'region', 'admin'], title: 'แนบหลักฐานเงื่อนไขที่ 1 ขึ้นทะเบียนเครื่องอัดประจุ',
+    hint: 'ชำระค่าทดสอบครบแล้ว รอหลักฐานการขึ้นทะเบียนเครื่องอัดประจุไฟฟ้ากับ กฟภ.',
+    where: () => `a.status = 'pending' AND ${PAID()} AND NOT ${MET(1)}` },
+  { key: 'c2', roles: ['field', 'region', 'admin'], title: 'แนบหลักฐานเงื่อนไขที่ 2 ตรวจมาตรฐานการติดตั้ง',
+    hint: 'ชำระค่าทดสอบครบแล้ว รอผลตรวจสอบมาตรฐานการติดตั้งก่อนติดตั้งมิเตอร์',
+    where: () => `a.status = 'pending' AND ${PAID()} AND NOT ${MET(2)}` },
+  { key: 'c3', roles: ['tfd', 'admin'], title: 'ทดสอบระบบ CPO กับ PEA EVMS (เงื่อนไขที่ 3)',
+    hint: 'ชำระค่าทดสอบครบแล้ว รอผลทดสอบ (สถานีที่ใช้ PEA VOLTA ผ่านเงื่อนไขนี้แล้ว ไม่อยู่ในรายการ)',
+    where: () => `a.status = 'pending' AND ${PAID()} AND NOT ${MET(3)}` },
+  { key: 'low', roles: ['field', 'admin'], title: 'เปลี่ยนอัตรา Low ในระบบ SAP และบันทึกวันที่มีผล',
+    hint: 'ครบ 3 เงื่อนไขแล้ว บันทึกวันที่มีผลอัตรา Low เพื่อปิดงาน', since: 'a.ready_at',
+    where: () => "a.status = 'ready'" },
+  { key: 'safety', roles: ['field', 'region', 'admin'], title: 'บันทึกผลทดสอบความปลอดภัย',
+    hint: 'ข้อมูลประกอบ ไม่ใช่เงื่อนไขในการเปลี่ยนอัตรา', optional: true,
+    where: () => `a.status IN ('pending','ready') AND ${NO_SAFETY}` },
+];
+app.get('/api/my-work', requireAuth, (req, res) => {
+  const u = req.user;
+  const tasks = MY_TASKS.filter((t) => t.roles.includes(u.role)).map((t) => {
+    const params = [];
+    const scope = scopeWhere(u, params);
+    const since = t.since ? `COALESCE(${t.since}, a.request_date, a.created_at)` : 'COALESCE(a.request_date, a.created_at)';
+    const items = db.prepare(`SELECT a.id, a.app_no, a.station_name, a.office, a.region, a.province, ${CPO_SHORT()} AS cpo_short,
+        ${since} AS since, CAST(julianday('now', 'localtime') - julianday(${since}) AS INTEGER) AS days
+      FROM applications a WHERE ${scope} AND ${t.where()} ORDER BY ${since}, a.id LIMIT 20000`).all(...params);
+    return { key: t.key, title: t.title, hint: t.hint, optional: !!t.optional, count: items.length, items };
+  });
+  // จำนวนคำร้องที่มีงานต้องทำ (ไม่นับงานที่ไม่ใช่เงื่อนไข และนับคำร้องละครั้ง)
+  const ids = new Set(tasks.filter((t) => !t.optional).flatMap((t) => t.items.map((i) => i.id)));
+  res.json({ total: ids.size, tasks });
+});
+
 app.get('/api/lookups', requireAuth, (_req, res) => {
   const list = (sql) => db.prepare(sql).all().map((r) => r.v).filter(Boolean);
   res.json({

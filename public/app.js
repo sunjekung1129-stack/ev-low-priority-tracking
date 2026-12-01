@@ -129,6 +129,7 @@ const ICONS = {
   cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  tasks: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   sheet: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
 };
 const icon = (name, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -269,14 +270,14 @@ function renderShell() {
   $('#shell').hidden = !u;
   $('#loginRoot').innerHTML = '';
   if (!u) return;
-  const links = [['#/', 'map', 'ภาพรวมและแผนที่'], ['#/list', 'grid', 'รายการคำร้อง']];
+  const links = [['#/', 'map', 'ภาพรวมและแผนที่'], ['#/mywork', 'tasks', 'งานของฉัน'], ['#/list', 'grid', 'รายการคำร้อง']];
   if (canCreate(u)) links.push(['#/new', 'plus', 'รับคำร้องใหม่']);
   links.push(['#/docs', 'folder', 'เอกสารหลักฐานที่เกี่ยวข้อง']);
   if (u.role === 'admin') {
     links.push(['#/users', 'users', 'ผู้ใช้งาน'], ['#/offices', 'building', 'การไฟฟ้า (กฟส.)'], ['#/google', 'cloud', 'เชื่อมต่อ Google']);
   }
   $('#mainnav').innerHTML = `<div class="nav-label">เมนู</div>${links.map(([h, ic, t]) =>
-    `<a href="${h}" data-href="${h}">${icon(ic)}<span>${esc(t)}</span>${h === '#/list' ? '<span class="count" id="navCount" hidden></span>' : ''}</a>`).join('')}`;
+    `<a href="${h}" data-href="${h}">${icon(ic)}<span>${esc(t)}</span>${h === '#/list' ? '<span class="count" id="navCount" hidden></span>' : h === '#/mywork' ? '<span class="count" id="navWork" hidden></span>' : ''}</a>`).join('')}`;
   $('#userCard').innerHTML = `<span class="avatar round">${icon('user', 'i-sm')}</span>
     <div class="who"><strong>${esc(u.display_name)}</strong><span>${esc(u.role === 'field' || u.role === 'region' ? scopeLabel(u) : ROLE_LABEL[u.role])}</span></div>`;
   $('[data-action=change-password]').innerHTML = `${icon('key', 'i-sm')}เปลี่ยนรหัสผ่าน`;
@@ -323,6 +324,7 @@ async function route() {
   try {
     if (hash === '#/login') renderLogin();
     else if (hash === '#/' || hash === '#') { setActiveNav('#/'); await renderMap(); }
+    else if (hash === '#/mywork') { setActiveNav('#/mywork'); await renderMyWork(); }
     else if (hash === '#/list') { setActiveNav('#/list'); await renderDashboard(); }
     else if (hash === '#/new') { setActiveNav('#/new'); await renderForm(null); }
     else if ((m = hash.match(/^#\/app\/(\d+)\/edit$/))) { setActiveNav(''); await renderForm(Number(m[1])); }
@@ -340,21 +342,17 @@ async function route() {
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('scroll', () => $('.appbar')?.classList.toggle('scrolled', window.scrollY > 4), { passive: true });
-// แถบซ้ายสูงพอดีพื้นที่ใต้แบนเนอร์เสมอ (ตอนอยู่บนสุดแบนเนอร์กินพื้นที่ด้านบน — ไม่ให้ส่วนท้ายตกขอบจอ)
-// measure = true: วัดที่ความสูงน้อยสุด (อยู่บนสุดของหน้า) ว่าเนื้อหาล้นไหม แล้วย่อเท่าที่จำเป็น — ไม่เปลี่ยนระหว่างเลื่อนหน้าเพื่อไม่ให้กระตุก
-function fitSidebar(measure = false) {
+// แบนเนอร์ชื่อระบบตรึงอยู่บนสุดเสมอ: ส่งความสูงจริงให้ CSS (--tb-h) ใช้วางแถบซ้าย/แถบนำทางไว้ใต้แบนเนอร์
+// แล้ววัดว่าเนื้อหาแถบซ้ายล้นจอไหม ถ้าล้นย่อการ์ดสรุปเท่าที่จำเป็น
+function fitSidebar() {
   const sb = $('#sidebar'); const tb = $('.topbanner');
   if (!sb || !tb) return;
-  if (matchMedia('(max-width: 960px)').matches) { sb.style.height = ''; sb.classList.remove('sb-tight', 'sb-tighter'); return; } // มือถือ: เมนูเลื่อนออกเต็มจอ
-  if (measure === true) {
-    sb.style.height = `${window.innerHeight - tb.offsetHeight}px`;
-    sb.classList.remove('sb-tight', 'sb-tighter');
-    if (sb.scrollHeight > sb.clientHeight + 1) sb.classList.add('sb-tight');
-    if (sb.scrollHeight > sb.clientHeight + 1) sb.classList.add('sb-tighter');
-  }
-  sb.style.height = `${Math.round(window.innerHeight - Math.max(0, tb.getBoundingClientRect().bottom))}px`;
+  document.documentElement.style.setProperty('--tb-h', `${tb.offsetHeight}px`);
+  sb.classList.remove('sb-tight', 'sb-tighter');
+  if (matchMedia('(max-width: 960px)').matches) return; // มือถือ: เมนูเลื่อนออกเต็มจอ
+  if (sb.scrollHeight > sb.clientHeight + 1) sb.classList.add('sb-tight');
+  if (sb.scrollHeight > sb.clientHeight + 1) sb.classList.add('sb-tighter');
 }
-window.addEventListener('scroll', () => fitSidebar(), { passive: true });
 window.addEventListener('resize', () => fitSidebar(true));
 
 // ============================================================ login
@@ -444,7 +442,7 @@ function statusKpis(stats, u, label = areaLabel(u), clickable = true) {
   const kpis = [
     ['', 'คำร้องทั้งหมด', stats.total, 'list', 'brand', esc(label)],
     ['pending', 'รอเงื่อนไข', stats.pending, 'clock', 'pending',
-      stats.pending ? `ค้างชำระ ${stats.missing.payment} · ① ${stats.missing[1]} · ② ${stats.missing[2]} · ③ ${stats.missing[3]}` : 'ไม่มีงานค้าง'],
+      stats.pending ? pendingBreakdown(stats.missing) : 'ไม่มีงานค้าง'],
     ['ready', 'รอเปลี่ยนอัตรา Low (SAP)', stats.ready, 'zap', 'ready', 'ครบ 3 เงื่อนไขแล้ว'],
     ['completed', STATUS.completed.long, stats.completed, 'checkCircle', 'done',
       stats.avg_days_to_complete != null ? `เฉลี่ย ${fmtNum(stats.avg_days_to_complete)} วัน ตั้งแต่ยื่นคำร้อง` : ''],
@@ -457,6 +455,12 @@ function statusKpis(stats, u, label = areaLabel(u), clickable = true) {
         <div class="kpi-sub">${sub}</div>
       </${tag}>`).join('')}
     </div>`;
+}
+// คำร้องที่รอเงื่อนไข แยกตามขั้นตอนที่ยังขาด (คำร้องหนึ่งอาจขาดหลายขั้น)
+function pendingBreakdown(m) {
+  const rows = [['ชำระค่าทดสอบ', m.payment], ['ข้อ 1 ขึ้นทะเบียนเครื่อง', m[1]],
+    ['ข้อ 2 ตรวจการติดตั้ง', m[2]], ['ข้อ 3 ทดสอบ CPO', m[3]]];
+  return `<span class="kpi-steps">${rows.map(([t, n]) => `<span class="${n ? '' : 'none'}"><span>${esc(t)}</span><b>${n ? `เหลือ ${fmtNum(n)}` : 'ครบแล้ว'}</b></span>`).join('')}</span>`;
 }
 // แถบความคืบหน้าทั้งหมด (ไม่นับคำร้องที่ยกเลิก) — กดคำอธิบายเพื่อกรองตามสถานะ
 function progressCard(stats) {
@@ -1969,12 +1973,70 @@ async function refreshNotifCount() {
   refreshSideStats();
 }
 
+function setWorkBadge(work) {
+  const el = $('#navWork');
+  if (!el || !work) return;
+  el.textContent = work.total > 999 ? '999+' : fmtNum(work.total);
+  el.hidden = !work.total;
+  el.title = `${fmtNum(work.total)} คำร้องมีงานที่คุณต้องทำ`;
+}
+
+// ============================================================ งานของฉัน: งานค้างที่ผู้ใช้บันทึกได้เองตอนนี้
+const TASK_ICON = { payment: 'receipt', c1: 'badge', c2: 'shield', c3: 'link', low: 'zap', safety: 'flask' };
+const TASK_SHOW = 8;
+async function renderMyWork() {
+  const u = state.user;
+  const seq = routeSeq;
+  const work = await api('GET', '/api/my-work');
+  if (isStale(seq)) return;
+  setCrumbs([['งานของฉัน', '#/mywork']]);
+  setWorkBadge(work);
+  const showArea = u.role !== 'field';
+  const main = work.tasks.filter((t) => !t.optional);
+  const todo = main.filter((t) => t.count);
+  const summary = todo.length
+    ? `<div class="mw-summary">${todo.map((t) => `<a href="#task-${t.key}" class="mw-chip">${icon(TASK_ICON[t.key], 'i-sm')}<span>${esc(t.title)}</span><b>เหลือ ${fmtNum(t.count)}</b></a>`).join('')}</div>`
+    : '';
+  const card = (t) => `
+    <section class="card mw-task${t.optional ? ' optional' : ''}${t.count ? '' : ' done'}" id="task-${t.key}">
+      <div class="card-head"><span class="mw-ico">${icon(TASK_ICON[t.key])}</span>
+        <div class="mw-title"><h2>${esc(t.title)}</h2><span class="muted small">${esc(t.hint)}</span></div>
+        <span class="mw-count${t.count ? '' : ' zero'}">${t.count ? `เหลือ ${fmtNum(t.count)} คำร้อง` : `${icon('check', 'i-sm')}ไม่มีงานค้าง`}</span></div>
+      ${t.count ? `<ul class="mw-list">${t.items.map((r, i) => `<li${i >= TASK_SHOW ? ' hidden' : ''}><a href="#/app/${r.id}">
+          ${avatarBox(r.cpo_short, r.station_name)}
+          <span class="mw-st"><strong>${esc(r.station_name)}</strong><small>${esc([r.app_no, showArea ? r.office : '', showArea ? regionLabel(r.region) : r.province].filter(Boolean).join(' · '))}</small></span>
+          <span class="mw-age"><b>รอ ${fmtNum(r.days)} วัน</b><small>${t.key === 'low' ? 'ครบเงื่อนไข' : 'ยื่น'} ${fmtDate(r.since)}</small></span></a></li>`).join('')}</ul>
+        ${t.count > TASK_SHOW ? `<div class="mw-more"><button class="btn btn-sm" data-more>แสดงทั้งหมด ${fmtNum(t.count)} คำร้อง</button></div>` : ''}` : ''}
+    </section>`;
+
+  view().innerHTML = `
+    <div class="page-head">
+      <div><h1>งานของฉัน</h1>
+        <p>${esc(hasArea(u) ? scopeLabel(u) : ROLE_LABEL[u.role])} · งานค้างที่คุณบันทึกได้ตอนนี้ เรียงจากรอนานที่สุด</p></div>
+    </div>
+    ${work.total ? `<div class="callout warn"><span class="ico">${icon('tasks', 'i-lg')}</span>
+      <div class="txt"><strong>มี ${fmtNum(work.total)} คำร้องที่รองานจากคุณ</strong>
+      <span>กดชื่อสถานีเพื่อเปิดคำร้องและบันทึกข้อมูล</span></div></div>${summary}`
+    : `<div class="callout"><span class="ico">${icon('checkCircle', 'i-lg')}</span>
+      <div class="txt"><strong>ไม่มีงานค้างที่ต้องทำ</strong><span>เมื่อมีคำร้องที่รอคุณบันทึก จะแสดงที่หน้านี้และมีตัวเลขที่เมนู “งานของฉัน”</span></div></div>`}
+    <div class="mw-tasks">${main.map(card).join('')}${work.tasks.filter((t) => t.optional).map(card).join('')}</div>`;
+  $$('[data-more]').forEach((btn) => btn.addEventListener('click', () => {
+    $$('li[hidden]', btn.closest('.mw-task')).forEach((li) => { li.hidden = false; });
+    btn.parentElement.hidden = true;
+  }));
+  $$('.mw-chip').forEach((el) => el.addEventListener('click', (e) => {
+    e.preventDefault();
+    $(el.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+}
+
 // การ์ดสรุปงานในแถบซ้าย (พื้นที่ของตนสำหรับ กฟส./กบล., ทุกพื้นที่สำหรับบทบาทอื่น)
 async function refreshSideStats() {
   const box = $('#sideStats');
   if (!state.user || !box) return;
   try {
-    const s = await api('GET', '/api/stats');
+    const [s, work] = await Promise.all([api('GET', '/api/stats'), api('GET', '/api/my-work').catch(() => null)]);
+    setWorkBadge(work);
     const pct = s.total ? Math.round((s.completed / s.total) * 100) : 0;
     const row = (st, cls, label, n) => `<button class="ss-row" data-side-status="${st}"><i class="ss-dot ${cls}"></i>${esc(label)}<b>${fmtNum(n)}</b></button>`;
     box.innerHTML = `

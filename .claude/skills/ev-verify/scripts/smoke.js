@@ -233,6 +233,21 @@ const multipart = (payload, files = {}) => {
   vd = (await call(f1, 'GET', `/api/applications/${vid}`)).body;
   check('เปลี่ยนระบบ CPO แล้วชื่อย่อ/เงื่อนไข 3 ตามระบบใหม่', vd.cpo_short === 'OTH' && !vd.conditions.c3, `${vd.cpo_short} ${vd.conditions.c3}`);
 
+  // งานของฉัน: งานตามบทบาท/พื้นที่ (สถานี vid ชำระครบ มีเงื่อนไข 1–2 แล้ว ขาดเงื่อนไข 3)
+  const work = {};
+  for (const [k, c] of Object.entries({ f1, f2, tfd, reg, admin })) work[k] = (await call(c, 'GET', '/api/my-work')).body;
+  const keys = (w) => w.tasks.map((t) => t.key).join(',');
+  const has = (w, key, appId) => !!w.tasks.find((t) => t.key === key)?.items.some((i) => i.id === appId);
+  check('งานของฉัน: กฟส. = ชำระเงิน/เงื่อนไข 1–2/เปลี่ยนอัตรา Low/ผลทดสอบความปลอดภัย', keys(work.f1) === 'payment,c1,c2,low,safety', keys(work.f1));
+  check('งานของฉัน: กบล. ไม่มีงานเปลี่ยนอัตรา Low และเงื่อนไข 3', keys(work.reg) === 'payment,c1,c2,safety', keys(work.reg));
+  check('งานของฉัน: กทฟ. มีเฉพาะทดสอบ CPO และเห็นสถานีที่ชำระครบแต่ขาดเงื่อนไข 3', keys(work.tfd) === 'c3' && has(work.tfd, 'c3', vid), keys(work.tfd));
+  check('งานของฉัน: สถานีที่มีเงื่อนไข 1–2 แล้วไม่อยู่ในงานเงื่อนไข 1–2', !has(work.f1, 'c1', vid) && !has(work.f1, 'c2', vid));
+  check('งานของฉัน: กฟส. เห็นเฉพาะคำร้องของ กฟส. ตนเอง', work.f2.tasks.every((t) => t.items.every((i) => i.office === 'กฟจ.ตราด'))
+    && !work.f2.tasks.some((t) => t.items.some((i) => i.id === vid)));
+  check('งานของฉัน: ผู้ดูแลระบบเห็นทุกงาน และนับคำร้องละครั้ง', keys(work.admin) === 'payment,c1,c2,c3,low,safety'
+    && work.admin.total <= work.admin.tasks.filter((t) => !t.optional).reduce((n, t) => n + t.count, 0), keys(work.admin));
+  check('งานของฉัน: มีจำนวนวันที่รอ', work.admin.tasks.flatMap((t) => t.items).every((i) => Number.isInteger(i.days) && i.since));
+
   const stats = (await call(admin, 'GET', '/api/stats')).body;
   check('สรุปสถิติตอบกลับได้', typeof stats.total === 'number' && stats.total >= 1);
 
