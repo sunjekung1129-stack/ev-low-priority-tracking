@@ -363,12 +363,28 @@ function renderLogin() {
     <section class="login-art">
       <svg class="la-circuit" viewBox="0 0 600 900" preserveAspectRatio="xMaxYMax slice" fill="none" stroke="#ffd666" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
         <path d="M600 120H470l-30 30H330l-24 24h-90" stroke-opacity=".35"/><path d="M600 210H520l-26 26H400" stroke-opacity=".25"/>
-        <path d="M600 640H500l-34-34H360l-28 28H240" stroke-opacity=".3"/><path d="M600 720H540l-22 22H430l-18-18H330" stroke-opacity=".22"/>
-        <path d="M470 120V60M400 236v60M466 606v-60M412 724v70" stroke-opacity=".22"/>
-        <g fill="#ffd666" stroke="none" fill-opacity=".55"><circle cx="440" cy="150" r="4"/><circle cx="306" cy="174" r="4"/><circle cx="494" cy="236" r="4"/>
-          <circle cx="466" cy="606" r="4"/><circle cx="332" cy="634" r="4"/><circle cx="518" cy="742" r="4"/><circle cx="412" cy="724" r="4"/></g>
+        <path d="M470 120V60M400 236v60" stroke-opacity=".22"/>
+        <g fill="#ffd666" stroke="none" fill-opacity=".55"><circle cx="440" cy="150" r="4"/><circle cx="306" cy="174" r="4"/><circle cx="494" cy="236" r="4"/></g>
       </svg>
-      <svg class="la-bolt" viewBox="0 0 32 32" aria-hidden="true"><path d="M18 2 6 18h8l-2 12 14-17h-8z" fill="#fff"/></svg>
+      <svg class="la-ev" viewBox="0 0 640 360" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 330H626" stroke-opacity=".55"/>
+        <path d="M52 288V272c0-18 12-30 34-34l46-8c28-34 60-54 104-56h64c44 2 72 24 94 54l26 6c14 4 20 14 20 28v24c0 8-4 12-12 12h-26a42 42 0 0 0-84 0H162a42 42 0 0 0-84 0H60c-5 0-8-4-8-10z" fill="#fff" fill-opacity=".06"/>
+        <path d="M150 226c22-26 48-40 82-40h30v40zM276 186h24c34 2 56 18 74 40h-98z" fill="#fff" fill-opacity=".1"/>
+        <path d="M268 232v52M60 254h20M420 246h12"/>
+        <circle cx="120" cy="298" r="32"/><circle cx="120" cy="298" r="12"/>
+        <circle cx="360" cy="298" r="32"/><circle cx="360" cy="298" r="12"/>
+        <rect x="500" y="96" width="78" height="234" rx="14" fill="#fff" fill-opacity=".06"/>
+        <rect x="514" y="116" width="50" height="42" rx="7"/>
+        <path d="M543 122l-13 17h9l-3 13 14-18h-9z" fill="#ffd666" stroke="#ffd666" stroke-width="1.5"/>
+        <path d="M518 178h42M518 192h28" stroke-opacity=".6"/>
+        <rect x="488" y="322" width="102" height="10" rx="5" fill="#fff" fill-opacity=".08"/>
+        <path d="M500 214c-30 0-32 46-48 40h-12"/>
+        <path class="la-ev-flow" d="M500 214c-30 0-32 46-48 40h-12" stroke="#ffd666" stroke-width="3.5" stroke-dasharray="3 14"/>
+        <rect x="430" y="244" width="16" height="18" rx="4" fill="#fff" fill-opacity=".15"/>
+        <path d="M232 128v-10M218 132l-6-8M246 132l6-8" stroke="#ffd666" stroke-opacity=".8"/>
+        <rect x="212" y="138" width="44" height="22" rx="5"/><path d="M256 145v8"/>
+        <rect x="216" y="142" width="26" height="14" rx="2" fill="#ffd666" stroke="none" fill-opacity=".85"/>
+      </svg>
 
       <header class="la-brand">
         <span class="tb-mark" aria-hidden="true">${CHARGER_MARK}</span>

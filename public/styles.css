@@ -787,6 +787,12 @@ table.rows .w-act { width: 42px; }
 .la-circuit { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none;
   -webkit-mask-image: linear-gradient(90deg, transparent 15%, #000 70%); mask-image: linear-gradient(90deg, transparent 15%, #000 70%); }
 .la-bolt { position: absolute; right: -70px; bottom: -40px; width: 380px; height: 380px; z-index: -1; opacity: .07; transform: rotate(-12deg); pointer-events: none; }
+/* รถยนต์ไฟฟ้ากำลังชาร์จ (พื้นหลังจาง มุมขวาล่าง) — สายชาร์จมีจุดสีทองวิ่งเบาๆ */
+.la-ev { position: absolute; right: 28px; bottom: 64px; width: min(600px, 62%); height: auto; z-index: -1; opacity: .17; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 45%); mask-image: linear-gradient(90deg, transparent 0%, #000 45%); }
+.la-ev-flow { animation: la-ev-flow 1.6s linear infinite; }
+@keyframes la-ev-flow { to { stroke-dashoffset: -34; } }
+@media (prefers-reduced-motion: reduce) { .la-ev-flow { animation: none; } }
 .la-brand { display: flex; align-items: center; gap: 16px; }
 .la-brand-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .la-hero { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 520px; }
@@ -944,7 +950,7 @@ dialog .dlg-actions { display: flex; gap: 8px; justify-content: flex-end; margin
   .login-art { padding: 22px 20px 26px; gap: 20px; }
   .login-art::after { top: auto; left: 0; width: auto; height: 4px; background: linear-gradient(90deg, #b8860b, #f5b301 20%, #ffe58a 40%, #f5a00b 60%, #ffe58a 80%, #b8860b); background-size: 200% 100%; animation: none; }
   .la-hero h2 { font-size: 1.45rem; margin-top: 12px; }
-  .la-steps, .la-foot, .la-bolt { display: none; }
+  .la-steps, .la-foot, .la-bolt, .la-ev { display: none; }
   .login-form { padding: 24px 16px 40px; }
   .login-card { padding: 26px 20px 22px; }
 }
