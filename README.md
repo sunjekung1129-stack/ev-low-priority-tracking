@@ -93,7 +93,7 @@ server/db.js      สคีมา SQLite, ผู้ใช้ทดลอง
 server/index.js   REST API, สิทธิ์, workflow สถานะ, การแจ้งเตือน, อัปโหลดไฟล์
 scripts/import-excel.js  นำเข้าข้อมูลจากไฟล์ Excel
 public/           หน้าเว็บ (HTML/CSS/JS ไม่ต้อง build)
-public/img/       รูปภาพของหน้าเว็บ — login-ev.jpg พื้นหลังหน้าเข้าสู่ระบบ: ภาพจาก Pexels (https://www.pexels.com/photo/34800675/) ใช้ฟรีตามสัญญาอนุญาตของ Pexels ตัดตัวอักษรยี่ห้อรถออกแล้ว
+public/img/       รูปภาพของหน้าเว็บ — login-ev.jpg พื้นหลังหน้าเข้าสู่ระบบ: ภาพจาก Pexels (https://www.pexels.com/photo/35736777/) ใช้ฟรีตามสัญญาอนุญาตของ Pexels ทำป้ายทะเบียนให้อ่านไม่ออกและกลับซ้าย-ขวาแล้ว
 data/             ฐานข้อมูลและไฟล์แนบ (ไม่อยู่ใน git) — ควรสำรองข้อมูลโฟลเดอร์นี้
 ```
 
