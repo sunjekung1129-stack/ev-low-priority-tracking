@@ -1982,8 +1982,16 @@ function setWorkBadge(work) {
 }
 
 // ============================================================ งานของฉัน: งานค้างที่ผู้ใช้บันทึกได้เองตอนนี้
-const TASK_ICON = { payment: 'receipt', c1: 'badge', c2: 'shield', c3: 'link', low: 'zap', safety: 'flask' };
-const TASK_SHOW = 8;
+// ป้าย "ต้องทำ" (ข้อความสั้น) และชื่อแท็บของแต่ละงาน
+const TASKS = {
+  payment: { icon: 'receipt', tab: 'ชำระค่าทดสอบ', todo: 'บันทึกเลขที่คำร้อง / ชำระค่าทดสอบ' },
+  c1: { icon: 'badge', tab: 'เงื่อนไข 1', todo: 'แนบเงื่อนไข 1 ขึ้นทะเบียนเครื่อง' },
+  c2: { icon: 'shield', tab: 'เงื่อนไข 2', todo: 'แนบเงื่อนไข 2 ตรวจการติดตั้ง' },
+  c3: { icon: 'link', tab: 'ทดสอบ CPO', todo: 'ทดสอบ CPO (เงื่อนไข 3)' },
+  low: { icon: 'zap', tab: 'เปลี่ยนอัตรา Low', todo: 'เปลี่ยนอัตรา Low ใน SAP + บันทึกวันที่มีผล' },
+  safety: { icon: 'flask', tab: 'ผลทดสอบความปลอดภัย', todo: 'ผลทดสอบความปลอดภัย' },
+};
+const MW_PAGE = 50;
 async function renderMyWork() {
   const u = state.user;
   const seq = routeSeq;
@@ -1992,42 +2000,80 @@ async function renderMyWork() {
   setCrumbs([['งานของฉัน', '#/mywork']]);
   setWorkBadge(work);
   const showArea = u.role !== 'field';
-  const main = work.tasks.filter((t) => !t.optional);
-  const todo = main.filter((t) => t.count);
-  const summary = todo.length
-    ? `<div class="mw-summary">${todo.map((t) => `<a href="#task-${t.key}" class="mw-chip">${icon(TASK_ICON[t.key], 'i-sm')}<span>${esc(t.title)}</span><b>เหลือ ${fmtNum(t.count)}</b></a>`).join('')}</div>`
-    : '';
-  const card = (t) => `
-    <section class="card mw-task${t.optional ? ' optional' : ''}${t.count ? '' : ' done'}" id="task-${t.key}">
-      <div class="card-head"><span class="mw-ico">${icon(TASK_ICON[t.key])}</span>
-        <div class="mw-title"><h2>${esc(t.title)}</h2><span class="muted small">${esc(t.hint)}</span></div>
-        <span class="mw-count${t.count ? '' : ' zero'}">${t.count ? `เหลือ ${fmtNum(t.count)} คำร้อง` : `${icon('check', 'i-sm')}ไม่มีงานค้าง`}</span></div>
-      ${t.count ? `<ul class="mw-list">${t.items.map((r, i) => `<li${i >= TASK_SHOW ? ' hidden' : ''}><a href="#/app/${r.id}">
-          ${avatarBox(r.cpo_short, r.station_name)}
-          <span class="mw-st"><strong>${esc(r.station_name)}</strong><small>${esc([r.app_no, showArea ? r.office : '', showArea ? regionLabel(r.region) : r.province].filter(Boolean).join(' · '))}</small></span>
-          <span class="mw-age"><b>รอ ${fmtNum(r.days)} วัน</b><small>${t.key === 'low' ? 'ครบเงื่อนไข' : 'ยื่น'} ${fmtDate(r.since)}</small></span></a></li>`).join('')}</ul>
-        ${t.count > TASK_SHOW ? `<div class="mw-more"><button class="btn btn-sm" data-more>แสดงทั้งหมด ${fmtNum(t.count)} คำร้อง</button></div>` : ''}` : ''}
-    </section>`;
+
+  // รวมงานเป็นแถวละคำร้อง (คำร้องหนึ่งอาจมีหลายงาน) — รอนานสุดขึ้นก่อน
+  const byApp = new Map();
+  for (const t of work.tasks) {
+    for (const r of t.items) {
+      const row = byApp.get(r.id) || { ...r, keys: [], by: {}, required: false };
+      row.keys.push(t.key);
+      row.by[t.key] = { days: r.days, since: r.since };
+      if (!t.optional) row.required = true;
+      byApp.set(r.id, row);
+    }
+  }
+  const rows = [...byApp.values()];
+  // วันที่รอของแถว: แท็บงานใดใช้วันของงานนั้น, แท็บทั้งหมดใช้งานบังคับที่รอนานที่สุด
+  const ageOf = (r, tab) => {
+    const keys = tab ? [tab] : r.keys.filter((k) => k !== 'safety');
+    const k = keys.reduce((best, x) => (r.by[x] && (!best || r.by[x].days > r.by[best].days) ? x : best), '');
+    return { ...r.by[k], key: k };
+  };
+  const tabs = [['', 'ทั้งหมด', work.total], ...work.tasks.filter((t) => t.count).map((t) => [t.key, TASKS[t.key].tab, t.count])];
+  if (!tabs.some(([k]) => k === state.mwTab)) state.mwTab = '';
+  if (!work.total && !state.mwTab && tabs[1]) state.mwTab = tabs[1][0]; // ไม่มีงานบังคับ: เปิดแท็บงานที่เหลือ (ผลทดสอบความปลอดภัย)
+  const oldest = { days: Math.max(0, ...rows.filter((r) => r.required).map((r) => ageOf(r, '').days)) };
 
   view().innerHTML = `
     <div class="page-head">
       <div><h1>งานของฉัน</h1>
-        <p>${esc(hasArea(u) ? scopeLabel(u) : ROLE_LABEL[u.role])} · งานค้างที่คุณบันทึกได้ตอนนี้ เรียงจากรอนานที่สุด</p></div>
+        <p>${esc(hasArea(u) ? scopeLabel(u) : ROLE_LABEL[u.role])} · งานค้างที่คุณบันทึกได้ตอนนี้</p></div>
     </div>
-    ${work.total ? `<div class="callout warn"><span class="ico">${icon('tasks', 'i-lg')}</span>
-      <div class="txt"><strong>มี ${fmtNum(work.total)} คำร้องที่รองานจากคุณ</strong>
-      <span>กดชื่อสถานีเพื่อเปิดคำร้องและบันทึกข้อมูล</span></div></div>${summary}`
+    ${work.total ? `<div class="mw-head card">
+        <span class="mw-big">${fmtNum(work.total)}</span>
+        <div><strong>คำร้องที่รองานจากคุณ</strong>
+          <span class="muted small">รอนานที่สุด ${fmtNum(oldest.days)} วัน · กดแถวเพื่อเปิดคำร้องและบันทึกข้อมูล</span></div>
+      </div>`
     : `<div class="callout"><span class="ico">${icon('checkCircle', 'i-lg')}</span>
       <div class="txt"><strong>ไม่มีงานค้างที่ต้องทำ</strong><span>เมื่อมีคำร้องที่รอคุณบันทึก จะแสดงที่หน้านี้และมีตัวเลขที่เมนู “งานของฉัน”</span></div></div>`}
-    <div class="mw-tasks">${main.map(card).join('')}${work.tasks.filter((t) => t.optional).map(card).join('')}</div>`;
-  $$('[data-more]').forEach((btn) => btn.addEventListener('click', () => {
-    $$('li[hidden]', btn.closest('.mw-task')).forEach((li) => { li.hidden = false; });
-    btn.parentElement.hidden = true;
-  }));
-  $$('.mw-chip').forEach((el) => el.addEventListener('click', (e) => {
-    e.preventDefault();
-    $(el.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }));
+    ${rows.length ? `<div class="card">
+      <div class="toolbar">
+        <div class="seg" role="tablist" aria-label="เลือกงาน">${tabs.map(([k, t, n]) =>
+          `<button role="tab" data-tab="${k}">${k ? icon(TASKS[k].icon, 'i-sm') : ''}${esc(t)} <span class="n">${fmtNum(n)}</span></button>`).join('')}</div>
+        <div class="input-icon">${icon('search')}<input type="search" id="mwQ" placeholder="ค้นหาสถานี / เลขที่คำร้อง / กฟส."></div>
+      </div>
+      <div class="mw-hint muted small" id="mwHint"></div>
+      <ul class="mw-rows" id="mwRows"></ul>
+      <div class="mw-more" id="mwMore" hidden><button class="btn btn-sm" type="button">แสดงเพิ่ม</button></div>
+    </div>` : ''}`;
+  if (!rows.length) return;
+
+  let limit = MW_PAGE;
+  const draw = () => {
+    const tab = state.mwTab;
+    const q = $('#mwQ').value.trim().toLowerCase();
+    $$('[data-tab]').forEach((btn) => { const on = btn.dataset.tab === tab; btn.classList.toggle('on', on); btn.setAttribute('aria-selected', String(on)); });
+    const task = work.tasks.find((t) => t.key === tab);
+    $('#mwHint').textContent = task ? task.hint : 'แต่ละแถวคือ 1 คำร้อง ป้ายสีม่วงคือสิ่งที่ต้องทำ เรียงจากรอนานที่สุด (ผลทดสอบความปลอดภัยไม่ใช่เงื่อนไข ดูที่แท็บของตัวเอง)';
+    const list = rows.filter((r) => (tab ? r.keys.includes(tab) : r.required)
+      && (!q || [r.station_name, r.app_no, r.office, r.province, r.cpo_short].some((v) => String(v || '').toLowerCase().includes(q))))
+      .map((r) => ({ r, age: ageOf(r, tab) })).sort((x, y) => y.age.days - x.age.days || x.r.id - y.r.id);
+    $('#mwRows').innerHTML = list.length ? list.slice(0, limit).map(({ r, age }) => `<li><a href="#/app/${r.id}">
+        ${avatarBox(r.cpo_short, r.station_name)}
+        <span class="mw-st"><strong>${esc(r.station_name)}</strong>
+          <small>${esc([r.app_no, showArea ? r.office : r.province].filter(Boolean).join(' · '))}</small></span>
+        <span class="mw-todo">${r.keys.filter((k) => (tab ? k === tab || k !== 'safety' : k !== 'safety')).map((k) => `<span class="tag ${k === 'safety' ? '' : 'brand'}${k === tab ? ' cur' : ''}">${icon(TASKS[k].icon, 'i-sm')}${esc(TASKS[k].todo)}</span>`).join('')}</span>
+        <span class="mw-age"><b>รอ ${fmtNum(age.days)} วัน</b><small>${age.key === 'low' ? 'ครบเงื่อนไข' : 'ยื่น'} ${fmtDate(age.since)}</small></span>
+      </a></li>`).join('')
+      : `<li class="empty">${icon('search')}<div>${q ? 'ไม่พบคำร้องที่ค้นหา' : 'ไม่มีคำร้องในงานนี้'}</div></li>`;
+    $('#mwMore').hidden = list.length <= limit;
+    $('#mwMore button').textContent = `แสดงเพิ่ม (เหลืออีก ${fmtNum(list.length - limit)} คำร้อง)`;
+  };
+  $$('[data-tab]').forEach((btn) => btn.addEventListener('click', () => { state.mwTab = btn.dataset.tab; limit = MW_PAGE; draw(); }));
+  let deb;
+  $('#mwQ').addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(() => { limit = MW_PAGE; draw(); }, 150); });
+  $('#mwMore button').addEventListener('click', () => { limit += MW_PAGE * 4; draw(); });
+  draw();
 }
 
 // การ์ดสรุปงานในแถบซ้าย (พื้นที่ของตนสำหรับ กฟส./กบล., ทุกพื้นที่สำหรับบทบาทอื่น)
