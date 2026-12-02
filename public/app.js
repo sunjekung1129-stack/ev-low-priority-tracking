@@ -170,6 +170,11 @@ const avatarBox = (short, station, cls = '') => {
 };
 // ระบบ CPO ของคำร้อง: volta | other | '' (ข้อมูลเก่าที่ไม่มี platform ดูจากชื่อระบบ)
 const cpoPlatform = (cpo = {}) => cpo.platform || (/volta/i.test(cpo.system_name || '') ? 'volta' : cpo.system_name ? 'other' : '');
+// การประกอบกิจการจำหน่ายไฟฟ้า (สำนักงาน กกพ.) — บังคับกรอกตอนรับคำร้องใหม่
+const ERC_TYPES = [
+  ['exempt', 'จดแจ้งยกเว้นไม่ต้องขอรับใบอนุญาตประกอบกิจการจำหน่ายไฟฟ้า (สถานีอัดประจุไฟฟ้า)', 'เลขที่จดแจ้งยกเว้น'],
+  ['license', 'ใบอนุญาตประกอบกิจการจำหน่ายไฟฟ้า', 'เลขที่ใบอนุญาต'],
+];
 const VOLTA_NOTE = 'กรณีใช้ PEA VOLTA Platform เทียบเคียงกับหลักเกณฑ์สำหรับการทดสอบปฏิบัติการระบบโครงข่ายไฟฟ้าฯ (CPO)';
 
 const toDate = (s) => (s ? new Date(s.length === 10 ? `${s}T00:00:00` : s.replace(' ', 'T')) : null);
@@ -788,13 +793,15 @@ async function renderForm(id) {
   const revenue = new Set(d.revenue || []);
   const cpo = d.cpo || {};
   const cpoPlat = cpoPlatform(cpo);
+  const erc = d.erc || {};
+  const ercReq = !a || !!erc.no; // คำร้องใหม่บังคับ; คำร้องเดิมที่มีแล้วห้ามลบ
   const dl = (listId, items) => `<datalist id="${listId}">${items.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`;
 
   const sections = [
-    ['a', 'ก', 'ผู้ขอใช้ไฟฟ้าและสถานี'], ['b', 'ข', 'ข้อมูลผู้ใช้ไฟฟ้า (SAP)'], ['1', '1', 'พื้นที่ตั้งสถานี'], ['2', '2', 'คุณลักษณะสถานี'],
+    ['a', 'ก', 'ผู้ขอใช้ไฟฟ้าและสถานี'], ['b', 'ข', 'ข้อมูลผู้ใช้ไฟฟ้า (SAP)'], ['erc', 'ค', 'ใบอนุญาต/จดแจ้ง กกพ.'], ['1', '1', 'พื้นที่ตั้งสถานี'], ['2', '2', 'คุณลักษณะสถานี'],
     ['3', '3', 'เวลาให้บริการ'], ['4', '4', 'พิกัดภูมิศาสตร์'], ['5', '5', 'เครื่องอัดประจุไฟฟ้า'], ['6', '6', 'อุปกรณ์ไฟฟ้าอื่นๆ'],
     ['7', '7', 'การจัดเก็บรายได้'], ['8', '8', 'ระบบ CPO'], ['8d', '8', 'หลักฐานประกอบ'], ['9', '9', 'การตรวจสอบและทดสอบ'],
-    ...(a ? [] : [['files', 'ค', 'แบบฟอร์มคำร้อง (PDF)']]),
+    ...(a ? [] : [['files', 'ง', 'แบบฟอร์มคำร้อง (PDF)']]),
   ];
   const curOffice = a?.office || (u.role === 'field' ? u.office : '');
   const curRegion = a?.region || L.offices.find((o) => o.name === curOffice)?.region || '';
@@ -844,6 +851,13 @@ async function renderForm(id) {
           <label class="field"><span class="req">Contract Account (CA)</span><input type="text" name="ca_no" value="${esc(a?.ca_no)}" inputmode="numeric" placeholder="เช่น 020012345678"></label>
           <label class="field"><span class="req">Meter No. / PEA No.</span><input type="text" name="meter_no" value="${esc(a?.meter_no)}" placeholder="เช่น 6500676282"></label>
         </div>`, true)}
+      ${fsec('erc', 'ค', 'การประกอบกิจการจำหน่ายไฟฟ้า (สำนักงาน กกพ.)', `
+        <div class="field"><span class="${ercReq ? 'req' : ''}">ผู้ขอใช้ไฟฟ้าได้รับจาก สำนักงาน กกพ.</span>
+          ${ERC_TYPES.map(([k, t]) => radio('erc_type', k, t, erc.type)).join('')}</div>
+        <div class="grid g2" style="margin-top:10px">
+          <label class="field"><span class="${ercReq ? 'req' : ''}" id="ercNoLabel">เลขที่</span><input type="text" name="erc_no" maxlength="60" value="${esc(erc.no)}" placeholder="เลขที่ตามหนังสือของ กกพ."></label>
+        </div>
+        <p class="hint">หม้อแปลงรวมไม่เกิน 1,000 kVA ใช้เลขที่จดแจ้งยกเว้น · ตั้งแต่ 1,000 kVA ใช้เลขที่ใบอนุญาต${a && !erc.no ? ' · คำร้องนี้บันทึกก่อนมีช่องนี้ กรอกเพิ่มได้เมื่อมีข้อมูล' : ''}</p>`, ercReq)}
       ${fsec('1', '1', 'สถานีอัดประจุไฟฟ้าอยู่ในพื้นที่', `
         <div class="checks">${LOCATIONS.map((l) => (l === 'อื่นๆ'
           ? `<label class="check"><input type="radio" name="location_type" value="อื่นๆ" ${d.location_type === 'อื่นๆ' ? 'checked' : ''}><span class="inline-other">อื่นๆ <input type="text" name="location_other" value="${esc(d.location_other)}" placeholder="ระบุ"></span></label>`
@@ -917,7 +931,7 @@ async function renderForm(id) {
             ${TEST_61851.map(([k, t]) => radio('test_61851', k, t, d.test_61851)).join('')}</div>
         </div>
         <label class="field"><span>หมายเหตุเพิ่มเติม</span><textarea name="remark" rows="2">${esc(d.remark)}</textarea></label>`, true)}
-      ${a ? '' : fsec('files', 'ค', 'แนบแบบฟอร์มคำร้องขอใช้ไฟฟ้า (PDF)', `
+      ${a ? '' : fsec('files', 'ง', 'แนบแบบฟอร์มคำร้องขอใช้ไฟฟ้า (PDF)', `
         <div class="pdf-slots">${pdfSlot('form_pdf', 0, false)}</div>
         <p class="hint">รับเฉพาะไฟล์ PDF ไม่เกิน 20 MB · หลังบันทึกคำร้อง ให้บันทึกเลขที่คำร้องค่าทดสอบและการชำระเงินในหน้าคำร้อง แล้วจึงแนบหลักฐานเงื่อนไข 1–3</p>`, true)}
 
@@ -1005,6 +1019,11 @@ async function renderForm(id) {
     ['cpo_system_name', 'cpo_short', 'cpo_provider'].forEach((n) => { form.elements[n].required = other; });
   };
   cpoSel.addEventListener('change', syncCpo); syncCpo();
+  const syncErc = () => {
+    const t = ERC_TYPES.find(([k]) => k === form.elements.erc_type.value);
+    $('#ercNoLabel', form).textContent = t ? t[2] : 'เลขที่ (เลือกประเภทก่อน)';
+  };
+  $$('input[name=erc_type]', form).forEach((r) => r.addEventListener('change', syncErc)); syncErc();
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1057,6 +1076,7 @@ function collectForm(form) {
     total_kva: v('total_kva'),
     equipment: rows('#equipTable', ['type', 'kw', 'qty']),
     revenue: checked('revenue'), revenue_other: v('revenue_other'),
+    erc: { type: v('erc_type'), no: v('erc_no') },
     cpo: { platform: v('cpo_platform'), system_name: v('cpo_system_name'), short: v('cpo_short'), provider: v('cpo_provider'), email: v('cpo_email'), phone: v('cpo_phone') },
     documents: checked('doc'), documents_other: v('documents_other'),
     test_60364: v('test_60364'), test_61851: v('test_61851'),
@@ -1569,6 +1589,9 @@ function renderReadonly(a) {
       ['รับคำร้องโดย', esc(d.received_by), !!d.received_by],
       ['บันทึกโดย', a.created_by_name ? `${esc(a.created_by_name)} · ${fmtDateTime(a.created_at)}` : '', !!a.created_by_name]]))}
     ${sec('ข', 'ข้อมูลผู้ใช้ไฟฟ้า (SAP)', kv([['Contract Account (CA)', esc(a.ca_no)], ['Meter No. / PEA No.', esc(a.meter_no)]]))}
+    ${sec('ค', 'การประกอบกิจการจำหน่ายไฟฟ้า (สำนักงาน กกพ.)', d.erc?.no
+      ? kv([['ประเภท', esc(lookup(ERC_TYPES, d.erc.type))], [(ERC_TYPES.find(([k]) => k === d.erc.type) || [])[2] || 'เลขที่', `<span class="mono">${esc(d.erc.no)}</span>`]])
+      : `<span class="faint">ยังไม่ได้บันทึก (คำร้องก่อนมีช่องนี้ — กด "แก้ไข" เพื่อกรอกเพิ่ม)</span>`)}
     ${sec('1', 'พื้นที่ตั้งสถานี', d.location_type ? esc(d.location_type === 'อื่นๆ' ? `อื่นๆ: ${d.location_other}` : d.location_type) : (d.imported ? noData : dash))}
     ${sec('2', 'คุณลักษณะของสถานี (ต้องมีครบทุกข้อ)', d.criteria ? `<ul class="ticks">${CRITERIA.map((c, i) => `<li class="${d.criteria[i] ? '' : 'no'}">${icon(d.criteria[i] ? 'check' : 'x', 'i-sm')}<span>${esc(c)}${i === CHANNEL_CRITERION && channels.length ? ` — <strong>${esc(channels.join(', '))}</strong>` : ''}</span></li>`).join('')}</ul>` : noData)}
     ${sec('3–4', 'เวลาให้บริการและพิกัด', kv([

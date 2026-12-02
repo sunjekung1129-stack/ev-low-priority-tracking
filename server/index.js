@@ -256,7 +256,13 @@ const thaiDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('th-TH'
 const isUrl = (v) => /^https?:\/\/\S+$/i.test(String(v || ''));
 
 // ตรวจสอบและจัดรูปข้อมูลแบบฟอร์มขอใช้ไฟฟ้า EV Low Priority
-function normalizeForm(body) {
+const ERC_LABEL = {
+  exempt: 'เลขที่จดแจ้งยกเว้นไม่ต้องขอรับใบอนุญาตประกอบกิจการจำหน่ายไฟฟ้า (สถานีอัดประจุไฟฟ้า)',
+  license: 'เลขที่ใบอนุญาตประกอบกิจการจำหน่ายไฟฟ้า',
+};
+const ERC_TYPE_TEXT = { exempt: 'จดแจ้งยกเว้น', license: 'ใบอนุญาต' };
+
+function normalizeForm(body, { requireErc = false } = {}) {
   const b = body || {};
   const errors = [];
   const rows = (arr, map) => (Array.isArray(arr) ? arr : []).map(map).filter(Boolean).slice(0, 50);
@@ -297,6 +303,8 @@ function normalizeForm(body) {
         email: str(b.cpo?.email, 200),
         phone: str(b.cpo?.phone, 50),
       },
+    // การประกอบกิจการจำหน่ายไฟฟ้า (สำนักงาน กกพ.): exempt = จดแจ้งยกเว้นการขอรับใบอนุญาต, license = ใบอนุญาต
+    erc: { type: pick(b.erc?.type, ['exempt', 'license']), no: str(b.erc?.no, 60) },
     documents: strList(b.documents, 60),
     documents_other: str(b.documents_other, 500),
     test_60364: pick(b.test_60364, ['pea', 'third_party']),
@@ -340,6 +348,11 @@ function normalizeForm(body) {
     if (!data.cpo.system_name) errors.push('ข้อ 8 ชื่อระบบให้บริการ (CPO / Platform)');
     if (!data.cpo.short) errors.push('ข้อ 8 ชื่อย่อ CPO');
     if (!data.cpo.provider) errors.push('ข้อ 8 ชื่อผู้ให้บริการ (CPO)');
+  }
+  // คำร้องใหม่ต้องมีเสมอ; คำร้องเดิมที่ยังไม่มี (ข้อมูลเก่า/นำเข้า) กรอกเพิ่มทีหลังได้ แต่ถ้ากรอกต้องครบทั้งประเภทและเลขที่
+  if (requireErc || data.erc.type || data.erc.no) {
+    if (!data.erc.type) errors.push('ค. ประเภทหนังสือจาก กกพ. (จดแจ้งยกเว้น หรือ ใบอนุญาต)');
+    if (!data.erc.no) errors.push(`ค. ${ERC_LABEL[data.erc.type] || 'เลขที่จดแจ้งยกเว้น/เลขที่ใบอนุญาต'} จาก กกพ.`);
   }
   if (!data.test_60364) errors.push('ข้อ 9.1 ผู้ดำเนินการตรวจวัดตาม IEC 60364-6');
   if (!data.test_61851) errors.push('ข้อ 9.2 การทดสอบตาม IEC 61851');
@@ -398,14 +411,16 @@ function listApplications(user, q = {}) {
     const like = `%${String(q.q).trim()}%`;
     where.push(`(a.app_no LIKE ? OR a.station_name LIKE ? OR a.applicant_name LIKE ? OR a.company LIKE ?
       OR a.ca_no LIKE ? OR a.meter_no LIKE ? OR a.province LIKE ? OR a.office LIKE ?
-      OR json_extract(a.data, '$.cpo.short') LIKE ? OR json_extract(a.data, '$.cpo.system_name') LIKE ?)`);
-    params.push(like, like, like, like, like, like, like, like, like, like);
+      OR json_extract(a.data, '$.cpo.short') LIKE ? OR json_extract(a.data, '$.cpo.system_name') LIKE ?
+      OR json_extract(a.data, '$.erc.no') LIKE ?)`);
+    params.push(like, like, like, like, like, like, like, like, like, like, like);
   }
   return db.prepare(`
     SELECT a.id, a.app_no, a.office, a.region, a.province, a.district, a.ca_no, a.meter_no, a.request_date,
            a.station_name, a.company, a.applicant_name, a.total_kw, a.total_kva, a.status, a.ready_at,
            a.low_effective_date, a.low_letter_no, a.completed_at, a.created_at, a.source, a.lat, a.lng,
            ${MET(1)} AS c1, ${MET(2)} AS c2, ${MET(3)} AS c3, ${VOLTA()} AS volta, ${CPO_SHORT()} AS cpo_short,
+           json_extract(a.data, '$.erc.type') AS erc_type, json_extract(a.data, '$.erc.no') AS erc_no,
            (SELECT group_concat(request_no, ' ') FROM invoices i WHERE i.application_id = a.id AND i.type = 'safety') AS inv_safety,
            (SELECT group_concat(request_no, ' ') FROM invoices i WHERE i.application_id = a.id AND i.type = 'cpo') AS inv_cpo,
            ${PAID()} AS paid,
@@ -530,6 +545,8 @@ app.get('/api/applications/export.xlsx', requireAuth, async (req, res) => {
     ['Meter No.', 15, (r) => r.meter_no],
     ['kW รวม', 9, (r) => r.total_kw, 'num'],
     ['kVA', 9, (r) => r.total_kva, 'num'],
+    ['กกพ. (จดแจ้งยกเว้น/ใบอนุญาต)', 14, (r) => ERC_TYPE_TEXT[r.erc_type]],
+    ['เลขที่ กกพ.', 20, (r) => r.erc_no],
     ['เงื่อนไข 1 ขึ้นทะเบียน', 12, (r) => yn(r.c1)],
     ['เงื่อนไข 2 ตรวจการติดตั้ง', 12, (r) => yn(r.c2)],
     ['เงื่อนไข 3 ทดสอบ CPO-EVMS', 16, (r) => (r.volta ? 'ครบ (PEA VOLTA)' : yn(r.c3))],
@@ -596,7 +613,7 @@ app.post('/api/applications', requireAuth, requireRole('field', 'admin'), intake
   if (req.is('multipart/form-data')) {
     try { body = JSON.parse(req.body?.payload || '{}'); } catch { fail(400, 'ข้อมูลคำร้องไม่ถูกต้อง'); }
   }
-  const { cols, data, errors } = normalizeForm(body);
+  const { cols, data, errors } = normalizeForm(body, { requireErc: true });
   if (!req.files?.form_pdf?.length) errors.push('แนบแบบฟอร์มคำร้องขอใช้ไฟฟ้า (PDF)');
   if (errors.length) fail(400, `กรุณากรอกข้อมูลให้ครบถ้วน: ${errors.join(', ')}`);
   const { office, region } = resolveArea(req.user, body, null);
@@ -685,7 +702,8 @@ app.get('/api/applications/:id', requireAuth, (req, res) => {
 app.put('/api/applications/:id', requireAuth, (req, res) => {
   const row = getApp(req.params.id);
   if (!canEditForm(req.user, row)) fail(403, 'ไม่สามารถแก้ไขคำร้องนี้ได้');
-  const { cols, data, errors } = normalizeForm(req.body);
+  // มีเลขที่ กกพ. แล้วห้ามลบออก (คำร้องเก่าที่ยังไม่มีให้กรอกเพิ่มได้ภายหลัง)
+  const { cols, data, errors } = normalizeForm(req.body, { requireErc: !!JSON.parse(row.data || '{}').erc?.no });
   if (errors.length) fail(400, `กรุณากรอกข้อมูลให้ครบถ้วน: ${errors.join(', ')}`);
   const { office, region } = resolveArea(req.user, req.body, row);
   cols.region = region;

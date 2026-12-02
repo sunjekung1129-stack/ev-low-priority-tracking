@@ -38,6 +38,7 @@ const form = {
   ca_no: `0200${stamp}00`, meter_no: `65${stamp}00`, location_type: 'โรงแรม', criteria: Array(8).fill(true),
   charge_channels: ['QR Code'], service_hours: '24', chargers: [{ brand: 'ABB', model: 'Terra', kw: 60, qty: 2 }],
   test_60364: 'pea', test_61851: 'registered', lat: 18.79, lng: 98.98,
+  erc: { type: 'exempt', no: `ERC-T-${stamp}` },
 };
 const multipart = (payload, files = {}) => {
   const fd = new FormData();
@@ -209,6 +210,21 @@ const multipart = (payload, files = {}) => {
   r = await call(f1, 'POST', '/api/applications', mk({ cpo: {} }));
   check('ไม่เลือกระบบ CPO (ข้อ 8) → ถูกปฏิเสธ', r.status === 400 && /ข้อ 8/.test(r.body.error || ''), JSON.stringify(r.body));
   r = await call(f1, 'POST', '/api/applications', mk({ cpo: { platform: 'other', system_name: 'X', provider: 'Y' } }));
+  const noShort = r;
+  // ค. เลขที่จดแจ้งยกเว้น / ใบอนุญาต จาก กกพ. บังคับตอนรับคำร้องใหม่
+  r = await call(f1, 'POST', '/api/applications', mk({ erc: {} }));
+  check('ไม่กรอกเลขที่ กกพ. (จดแจ้งยกเว้น/ใบอนุญาต) → ถูกปฏิเสธ', r.status === 400 && /กกพ/.test(r.body.error || ''), JSON.stringify(r.body));
+  r = await call(f1, 'POST', '/api/applications', mk({ erc: { type: 'license', no: '' } }));
+  check('เลือกใบอนุญาตแต่ไม่กรอกเลขที่ → แจ้ง "เลขที่ใบอนุญาต"', r.status === 400 && /เลขที่ใบอนุญาตประกอบกิจการจำหน่ายไฟฟ้า/.test(r.body.error || ''), JSON.stringify(r.body));
+  r = await call(f1, 'POST', '/api/applications', mk({ station_name: `สถานี กกพ. ${stamp}`, erc: { type: 'license', no: `LIC-${stamp}` } }));
+  const ercId = r.body.id;
+  const ercApp = (await call(f1, 'GET', `/api/applications/${ercId}`)).body;
+  check('บันทึกเลขที่ใบอนุญาต กกพ. ได้', r.status === 201 && ercApp.data.erc?.type === 'license' && ercApp.data.erc?.no === `LIC-${stamp}`, JSON.stringify(ercApp.data?.erc));
+  r = await call(f1, 'PUT', `/api/applications/${ercId}`, { ...form, station_name: ercApp.station_name, ca_no: ercApp.ca_no, meter_no: ercApp.meter_no, erc: { type: 'license', no: '' } });
+  check('แก้ไขคำร้องแล้วลบเลขที่ กกพ. ออก → ถูกปฏิเสธ', r.status === 400 && /กกพ/.test(r.body.error || ''), JSON.stringify(r.body));
+  check('ค้นหาด้วยเลขที่ กกพ. ได้', (await call(f1, 'GET', `/api/applications?q=LIC-${stamp}`)).body.some((x) => x.id === ercId));
+  check('Excel มีคอลัมน์เลขที่ กกพ.', (await xlsx(f1)).text.split('\n').some((l) => l.includes(ercApp.app_no) && l.includes('ใบอนุญาต') && l.includes(`LIC-${stamp}`)));
+  r = noShort;
   check('ระบบ CPO อื่นๆ ไม่ระบุชื่อย่อ CPO → ถูกปฏิเสธ', r.status === 400 && /ชื่อย่อ CPO/.test(r.body.error || ''), JSON.stringify(r.body));
   check('รายการคำร้องแสดงชื่อย่อ CPO (ตัวพิมพ์ใหญ่)', all.find((x) => x.id === id)?.cpo_short === 'TST', all.find((x) => x.id === id)?.cpo_short);
   r = await call(f1, 'POST', '/api/applications', mk({ station_name: `สถานี VOLTA ${stamp}`, cpo: { platform: 'volta', system_name: 'ไม่ควรใช้' } }));

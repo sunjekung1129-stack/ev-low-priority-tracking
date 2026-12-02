@@ -127,6 +127,7 @@ async function seedData() {
       lat: Number((lat + (rnd() - 0.5) * 0.12).toFixed(5)), lng: Number((lng + (rnd() - 0.5) * 0.12).toFixed(5)),
       location_type: pick(LOCATIONS), criteria: Array(8).fill(true), charge_channels: ['Application', 'QR Code'],
       service_hours: '24', chargers, equipment: [], revenue: ['per_kwh'], total_kva: pick([100, 160, 250, 315, 500]),
+      erc: { type: 'exempt', no: `DEMO-${digits(5)}` }, // เลขที่จดแจ้งยกเว้น กกพ. (สมมติ)
       cpo: volta ? { platform: 'volta' }
         : { platform: 'other', system_name: `${brand} App`, short: code, provider: `บริษัท ${brand} จำกัด`, email: 'cpo@example.com' }, documents: [], test_60364: 'pea', test_61851: 'registered',
     };

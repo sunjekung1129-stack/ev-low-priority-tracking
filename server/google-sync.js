@@ -152,6 +152,8 @@ function buildRow(appId) {
     'Long': a.lng ?? '',
     'kW รวม': a.total_kw ?? '',
     'kVA': a.total_kva ?? '',
+    'กกพ. (จดแจ้งยกเว้น/ใบอนุญาต)': ({ exempt: 'จดแจ้งยกเว้น', license: 'ใบอนุญาต' })[d.erc?.type] || '',
+    'เลขที่ กกพ.': asText(d.erc?.no || ''),
     'CPO / Platform': d.cpo?.system_name || '',
     'ผู้ติดต่อ': a.contact_name || '',
     'เบอร์โทร': asText(a.phone),
