@@ -262,7 +262,7 @@ const ERC_LABEL = {
 };
 const ERC_TYPE_TEXT = { exempt: 'จดแจ้งยกเว้น', license: 'ใบอนุญาต' };
 
-function normalizeForm(body, { requireErc = false } = {}) {
+function normalizeForm(body) {
   const b = body || {};
   const errors = [];
   const rows = (arr, map) => (Array.isArray(arr) ? arr : []).map(map).filter(Boolean).slice(0, 50);
@@ -349,11 +349,9 @@ function normalizeForm(body, { requireErc = false } = {}) {
     if (!data.cpo.short) errors.push('ข้อ 8 ชื่อย่อ CPO');
     if (!data.cpo.provider) errors.push('ข้อ 8 ชื่อผู้ให้บริการ (CPO)');
   }
-  // คำร้องใหม่ต้องมีเสมอ; คำร้องเดิมที่ยังไม่มี (ข้อมูลเก่า/นำเข้า) กรอกเพิ่มทีหลังได้ แต่ถ้ากรอกต้องครบทั้งประเภทและเลขที่
-  if (requireErc || data.erc.type || data.erc.no) {
-    if (!data.erc.type) errors.push('ค. ประเภทหนังสือจาก กกพ. (จดแจ้งยกเว้น หรือ ใบอนุญาต)');
-    if (!data.erc.no) errors.push(`ค. ${ERC_LABEL[data.erc.type] || 'เลขที่จดแจ้งยกเว้น/เลขที่ใบอนุญาต'} จาก กกพ.`);
-  }
+  // บังคับทั้งรับคำร้องใหม่และแก้ไขคำร้องเดิม (คำร้องเก่าที่ยังไม่มีต้องกรอกก่อนบันทึกการแก้ไข)
+  if (!data.erc.type) errors.push('ค. ประเภทหนังสือจาก กกพ. (จดแจ้งยกเว้น หรือ ใบอนุญาต)');
+  if (!data.erc.no) errors.push(`ค. ${ERC_LABEL[data.erc.type] || 'เลขที่จดแจ้งยกเว้น/เลขที่ใบอนุญาต'} จาก กกพ.`);
   if (!data.test_60364) errors.push('ข้อ 9.1 ผู้ดำเนินการตรวจวัดตาม IEC 60364-6');
   if (!data.test_61851) errors.push('ข้อ 9.2 การทดสอบตาม IEC 61851');
 
@@ -613,7 +611,7 @@ app.post('/api/applications', requireAuth, requireRole('field', 'admin'), intake
   if (req.is('multipart/form-data')) {
     try { body = JSON.parse(req.body?.payload || '{}'); } catch { fail(400, 'ข้อมูลคำร้องไม่ถูกต้อง'); }
   }
-  const { cols, data, errors } = normalizeForm(body, { requireErc: true });
+  const { cols, data, errors } = normalizeForm(body);
   if (!req.files?.form_pdf?.length) errors.push('แนบแบบฟอร์มคำร้องขอใช้ไฟฟ้า (PDF)');
   if (errors.length) fail(400, `กรุณากรอกข้อมูลให้ครบถ้วน: ${errors.join(', ')}`);
   const { office, region } = resolveArea(req.user, body, null);
@@ -702,8 +700,7 @@ app.get('/api/applications/:id', requireAuth, (req, res) => {
 app.put('/api/applications/:id', requireAuth, (req, res) => {
   const row = getApp(req.params.id);
   if (!canEditForm(req.user, row)) fail(403, 'ไม่สามารถแก้ไขคำร้องนี้ได้');
-  // มีเลขที่ กกพ. แล้วห้ามลบออก (คำร้องเก่าที่ยังไม่มีให้กรอกเพิ่มได้ภายหลัง)
-  const { cols, data, errors } = normalizeForm(req.body, { requireErc: !!JSON.parse(row.data || '{}').erc?.no });
+  const { cols, data, errors } = normalizeForm(req.body);
   if (errors.length) fail(400, `กรุณากรอกข้อมูลให้ครบถ้วน: ${errors.join(', ')}`);
   const { office, region } = resolveArea(req.user, req.body, row);
   cols.region = region;

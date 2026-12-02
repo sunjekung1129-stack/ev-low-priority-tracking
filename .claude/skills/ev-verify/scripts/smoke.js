@@ -222,6 +222,11 @@ const multipart = (payload, files = {}) => {
   check('บันทึกเลขที่ใบอนุญาต กกพ. ได้', r.status === 201 && ercApp.data.erc?.type === 'license' && ercApp.data.erc?.no === `LIC-${stamp}`, JSON.stringify(ercApp.data?.erc));
   r = await call(f1, 'PUT', `/api/applications/${ercId}`, { ...form, station_name: ercApp.station_name, ca_no: ercApp.ca_no, meter_no: ercApp.meter_no, erc: { type: 'license', no: '' } });
   check('แก้ไขคำร้องแล้วลบเลขที่ กกพ. ออก → ถูกปฏิเสธ', r.status === 400 && /กกพ/.test(r.body.error || ''), JSON.stringify(r.body));
+  const oldNoErc = (await call(f1, 'GET', '/api/applications')).body.find((x) => !x.erc_no && ['pending', 'ready'].includes(x.status));
+  if (oldNoErc) {
+    r = await call(f1, 'PUT', `/api/applications/${oldNoErc.id}`, { ...form, station_name: oldNoErc.station_name, ca_no: oldNoErc.ca_no, meter_no: oldNoErc.meter_no, erc: {} });
+    check('แก้ไขคำร้องเก่าที่ยังไม่มีเลขที่ กกพ. โดยไม่กรอก → ถูกปฏิเสธ', r.status === 400 && /กกพ/.test(r.body.error || ''), JSON.stringify(r.body));
+  }
   check('ค้นหาด้วยเลขที่ กกพ. ได้', (await call(f1, 'GET', `/api/applications?q=LIC-${stamp}`)).body.some((x) => x.id === ercId));
   check('Excel มีคอลัมน์เลขที่ กกพ.', (await xlsx(f1)).text.split('\n').some((l) => l.includes(ercApp.app_no) && l.includes('ใบอนุญาต') && l.includes(`LIC-${stamp}`)));
   r = noShort;

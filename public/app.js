@@ -794,7 +794,6 @@ async function renderForm(id) {
   const cpo = d.cpo || {};
   const cpoPlat = cpoPlatform(cpo);
   const erc = d.erc || {};
-  const ercReq = !a || !!erc.no; // คำร้องใหม่บังคับ; คำร้องเดิมที่มีแล้วห้ามลบ
   const dl = (listId, items) => `<datalist id="${listId}">${items.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`;
 
   const sections = [
@@ -852,12 +851,12 @@ async function renderForm(id) {
           <label class="field"><span class="req">Meter No. / PEA No.</span><input type="text" name="meter_no" value="${esc(a?.meter_no)}" placeholder="เช่น 6500676282"></label>
         </div>`, true)}
       ${fsec('erc', 'ค', 'การประกอบกิจการจำหน่ายไฟฟ้า (สำนักงาน กกพ.)', `
-        <div class="field"><span class="${ercReq ? 'req' : ''}">ผู้ขอใช้ไฟฟ้าได้รับจาก สำนักงาน กกพ.</span>
+        <div class="field"><span class="req">ผู้ขอใช้ไฟฟ้าได้รับจาก สำนักงาน กกพ.</span>
           ${ERC_TYPES.map(([k, t]) => radio('erc_type', k, t, erc.type)).join('')}</div>
         <div class="grid g2" style="margin-top:10px">
-          <label class="field"><span class="${ercReq ? 'req' : ''}" id="ercNoLabel">เลขที่</span><input type="text" name="erc_no" maxlength="60" value="${esc(erc.no)}" placeholder="เลขที่ตามหนังสือของ กกพ."></label>
+          <label class="field"><span class="req" id="ercNoLabel">เลขที่</span><input type="text" name="erc_no" maxlength="60" value="${esc(erc.no)}" placeholder="เลขที่ตามหนังสือของ กกพ."></label>
         </div>
-        <p class="hint">หม้อแปลงรวมไม่เกิน 1,000 kVA ใช้เลขที่จดแจ้งยกเว้น · ตั้งแต่ 1,000 kVA ใช้เลขที่ใบอนุญาต${a && !erc.no ? ' · คำร้องนี้บันทึกก่อนมีช่องนี้ กรอกเพิ่มได้เมื่อมีข้อมูล' : ''}</p>`, ercReq)}
+        <p class="hint">หม้อแปลงรวมไม่เกิน 1,000 kVA ใช้เลขที่จดแจ้งยกเว้น · ตั้งแต่ 1,000 kVA ใช้เลขที่ใบอนุญาต${a && !erc.no ? ' · คำร้องนี้บันทึกก่อนมีช่องนี้ ต้องกรอกก่อนบันทึกการแก้ไข' : ''}</p>`, true)}
       ${fsec('1', '1', 'สถานีอัดประจุไฟฟ้าอยู่ในพื้นที่', `
         <div class="checks">${LOCATIONS.map((l) => (l === 'อื่นๆ'
           ? `<label class="check"><input type="radio" name="location_type" value="อื่นๆ" ${d.location_type === 'อื่นๆ' ? 'checked' : ''}><span class="inline-other">อื่นๆ <input type="text" name="location_other" value="${esc(d.location_other)}" placeholder="ระบุ"></span></label>`
@@ -1591,7 +1590,7 @@ function renderReadonly(a) {
     ${sec('ข', 'ข้อมูลผู้ใช้ไฟฟ้า (SAP)', kv([['Contract Account (CA)', esc(a.ca_no)], ['Meter No. / PEA No.', esc(a.meter_no)]]))}
     ${sec('ค', 'การประกอบกิจการจำหน่ายไฟฟ้า (สำนักงาน กกพ.)', d.erc?.no
       ? kv([['ประเภท', esc(lookup(ERC_TYPES, d.erc.type))], [(ERC_TYPES.find(([k]) => k === d.erc.type) || [])[2] || 'เลขที่', `<span class="mono">${esc(d.erc.no)}</span>`]])
-      : `<span class="faint">ยังไม่ได้บันทึก (คำร้องก่อนมีช่องนี้ — กด "แก้ไข" เพื่อกรอกเพิ่ม)</span>`)}
+      : `<span class="faint">ยังไม่ได้บันทึก (คำร้องก่อนมีช่องนี้ — กด "แก้ไข" เพื่อกรอก ต้องกรอกก่อนบันทึกการแก้ไข)</span>`)}
     ${sec('1', 'พื้นที่ตั้งสถานี', d.location_type ? esc(d.location_type === 'อื่นๆ' ? `อื่นๆ: ${d.location_other}` : d.location_type) : (d.imported ? noData : dash))}
     ${sec('2', 'คุณลักษณะของสถานี (ต้องมีครบทุกข้อ)', d.criteria ? `<ul class="ticks">${CRITERIA.map((c, i) => `<li class="${d.criteria[i] ? '' : 'no'}">${icon(d.criteria[i] ? 'check' : 'x', 'i-sm')}<span>${esc(c)}${i === CHANNEL_CRITERION && channels.length ? ` — <strong>${esc(channels.join(', '))}</strong>` : ''}</span></li>`).join('')}</ul>` : noData)}
     ${sec('3–4', 'เวลาให้บริการและพิกัด', kv([
