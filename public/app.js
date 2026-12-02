@@ -131,6 +131,7 @@ const ICONS = {
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   tasks: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   sheet: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+  back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
 };
 const icon = (name, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -875,7 +876,6 @@ async function renderForm(id) {
         <div class="grid g4">
           <label class="field"><span>Latitude</span><input type="text" name="lat" value="${esc(a?.lat)}" inputmode="decimal" placeholder="เช่น 18.7883"></label>
           <label class="field"><span>Longitude</span><input type="text" name="lng" value="${esc(a?.lng)}" inputmode="decimal" placeholder="เช่น 98.9853"></label>
-          <div class="field"><span>&nbsp;</span><a class="btn" id="mapLink" target="_blank" rel="noopener">${icon('pin')}เปิดแผนที่</a></div>
         </div>
         <p class="hint">วางพิกัดแบบ “lat, long” ในช่อง Latitude ได้ ระบบจะแยกให้เอง</p>`)}
       ${fsec('5', '5', 'รายละเอียดทางเทคนิคของเครื่องอัดประจุไฟฟ้า', `
@@ -932,7 +932,7 @@ async function renderForm(id) {
         <label class="field"><span>หมายเหตุเพิ่มเติม</span><textarea name="remark" rows="2">${esc(d.remark)}</textarea></label>`, true)}
       ${a ? '' : fsec('files', 'ง', 'แนบแบบฟอร์มคำร้องขอใช้ไฟฟ้า (PDF)', `
         <div class="pdf-slots">${pdfSlot('form_pdf', 0, false)}</div>
-        <p class="hint">รับเฉพาะไฟล์ PDF ไม่เกิน 20 MB · หลังบันทึกคำร้อง ให้บันทึกเลขที่คำร้องค่าทดสอบและการชำระเงินในหน้าคำร้อง แล้วจึงแนบหลักฐานเงื่อนไข 1–3</p>`, true)}
+        <p class="hint">รับเฉพาะไฟล์ PDF ไม่เกิน 20 MB</p>`, true)}
 
       <div class="form-bar">
         <div class="alert alert-danger" id="formErr" hidden style="flex:1"></div>
@@ -961,10 +961,6 @@ async function renderForm(id) {
       : '';
     const n = CRITERIA.filter((_, i) => form.elements[`crit${i}`].checked).length;
     $('#critHint').textContent = `ทำเครื่องหมายแล้ว ${n}/${CRITERIA.length} ข้อ`;
-    const lat = form.elements.lat.value.trim(); const lng = form.elements.lng.value.trim();
-    const ml = $('#mapLink');
-    if (lat && lng) ml.href = `https://www.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}`;
-    else ml.removeAttribute('href');
   };
   form.addEventListener('input', recalc);
   form.addEventListener('change', recalc);
@@ -1126,6 +1122,7 @@ async function renderDetail(id, tab) {
   const age = daysBetween(a.request_date || a.created_at, a.low_effective_date || a.completed_at);
 
   view().innerHTML = `
+  <a class="btn back-btn no-print" href="#/list">${icon('back')}ย้อนกลับไปรายการคำร้อง</a>
   <div class="stack" style="margin-top:8px">
     <section class="card">
       <div class="hero">
@@ -2009,7 +2006,7 @@ const TASKS = {
   c2: { icon: 'shield', tab: 'เงื่อนไข 2', todo: 'แนบเงื่อนไข 2 ตรวจการติดตั้ง' },
   c3: { icon: 'link', tab: 'ทดสอบ CPO', todo: 'ทดสอบ CPO (เงื่อนไข 3)' },
   low: { icon: 'zap', tab: 'เปลี่ยนอัตรา Low', todo: 'เปลี่ยนอัตรา Low ใน SAP + บันทึกวันที่มีผล' },
-  safety: { icon: 'flask', tab: 'ผลทดสอบความปลอดภัย', todo: 'ผลทดสอบความปลอดภัย' },
+  safety: { icon: 'flask', tab: 'ผลทดสอบความปลอดภัย', todo: 'ผลทดสอบความปลอดภัย (ไม่ใช่เงื่อนไข)' },
 };
 const MW_PAGE = 50;
 async function renderMyWork() {
@@ -2033,16 +2030,17 @@ async function renderMyWork() {
     }
   }
   const rows = [...byApp.values()];
-  // วันที่รอของแถว: แท็บงานใดใช้วันของงานนั้น, แท็บทั้งหมดใช้งานบังคับที่รอนานที่สุด
-  const ageOf = (r, tab) => {
-    const keys = tab ? [tab] : r.keys.filter((k) => k !== 'safety');
-    const k = keys.reduce((best, x) => (r.by[x] && (!best || r.by[x].days > r.by[best].days) ? x : best), '');
+  // วันที่รอของแถว: งานบังคับที่รอนานที่สุด (แถวที่มีแค่ผลทดสอบความปลอดภัยใช้วันของงานนั้น)
+  const ageOf = (r) => {
+    const req = r.keys.filter((k) => k !== 'safety');
+    const keys = req.length ? req : r.keys;
+    const k = keys.reduce((best, x) => (!best || r.by[x].days > r.by[best].days ? x : best), '');
     return { ...r.by[k], key: k };
   };
-  const tabs = [['', 'ทั้งหมด', work.total], ...work.tasks.filter((t) => t.count).map((t) => [t.key, TASKS[t.key].tab, t.count])];
-  if (!tabs.some(([k]) => k === state.mwTab)) state.mwTab = '';
-  if (!work.total && !state.mwTab && tabs[1]) state.mwTab = tabs[1][0]; // ไม่มีงานบังคับ: เปิดแท็บงานที่เหลือ (ผลทดสอบความปลอดภัย)
-  const oldest = { days: Math.max(0, ...rows.filter((r) => r.required).map((r) => ageOf(r, '').days)) };
+  const oldest = { days: Math.max(0, ...rows.filter((r) => r.required).map((r) => ageOf(r).days)) };
+  const safetyOnly = rows.filter((r) => !r.required).length;
+  // เรียงป้ายตามลำดับขั้นตอน
+  const ORDER = Object.keys(TASKS);
 
   view().innerHTML = `
     <div class="page-head">
@@ -2052,17 +2050,16 @@ async function renderMyWork() {
     ${work.total ? `<div class="mw-head card">
         <span class="mw-big">${fmtNum(work.total)}</span>
         <div><strong>คำร้องที่รองานจากคุณ</strong>
-          <span class="muted small">รอนานที่สุด ${fmtNum(oldest.days)} วัน · กดแถวเพื่อเปิดคำร้องและบันทึกข้อมูล</span></div>
+          <span class="muted small">รอนานที่สุด ${fmtNum(oldest.days)} วัน${safetyOnly ? ` · อีก ${fmtNum(safetyOnly)} คำร้องรอเฉพาะผลทดสอบความปลอดภัย (ไม่ใช่เงื่อนไข)` : ''} · กดแถวเพื่อเปิดคำร้องและบันทึกข้อมูล</span></div>
       </div>`
     : `<div class="callout"><span class="ico">${icon('checkCircle', 'i-lg')}</span>
-      <div class="txt"><strong>ไม่มีงานค้างที่ต้องทำ</strong><span>เมื่อมีคำร้องที่รอคุณบันทึก จะแสดงที่หน้านี้และมีตัวเลขที่เมนู “งานของฉัน”</span></div></div>`}
+      <div class="txt"><strong>ไม่มีงานค้างที่ต้องทำ</strong><span>${safetyOnly ? `เหลือเฉพาะผลทดสอบความปลอดภัย (ไม่ใช่เงื่อนไข) ${fmtNum(safetyOnly)} คำร้องด้านล่าง` : 'เมื่อมีคำร้องที่รอคุณบันทึก จะแสดงที่หน้านี้และมีตัวเลขที่เมนู “งานของฉัน”'}</span></div></div>`}
     ${rows.length ? `<div class="card">
       <div class="toolbar">
-        <div class="seg" role="tablist" aria-label="เลือกงาน">${tabs.map(([k, t, n]) =>
-          `<button role="tab" data-tab="${k}">${k ? icon(TASKS[k].icon, 'i-sm') : ''}${esc(t)} <span class="n">${fmtNum(n)}</span></button>`).join('')}</div>
+        <span class="mw-all">ทั้งหมด <span class="n" id="mwCount">${fmtNum(rows.length)}</span></span>
         <div class="input-icon">${icon('search')}<input type="search" id="mwQ" placeholder="ค้นหาสถานี / เลขที่คำร้อง / กฟส."></div>
       </div>
-      <div class="mw-hint muted small" id="mwHint"></div>
+      <div class="mw-hint muted small">แต่ละแถวคือ 1 คำร้อง ป้ายสีคือสิ่งที่ต้องทำ (แต่ละงานคนละสี) เรียงจากรอนานที่สุด · ผลทดสอบความปลอดภัยไม่ใช่เงื่อนไข</div>
       <ul class="mw-rows" id="mwRows"></ul>
       <div class="mw-more" id="mwMore" hidden><button class="btn btn-sm" type="button">แสดงเพิ่ม</button></div>
     </div>` : ''}`;
@@ -2070,26 +2067,22 @@ async function renderMyWork() {
 
   let limit = MW_PAGE;
   const draw = () => {
-    const tab = state.mwTab;
     const q = $('#mwQ').value.trim().toLowerCase();
-    $$('[data-tab]').forEach((btn) => { const on = btn.dataset.tab === tab; btn.classList.toggle('on', on); btn.setAttribute('aria-selected', String(on)); });
-    const task = work.tasks.find((t) => t.key === tab);
-    $('#mwHint').textContent = task ? task.hint : 'แต่ละแถวคือ 1 คำร้อง ป้ายสีม่วงคือสิ่งที่ต้องทำ เรียงจากรอนานที่สุด (ผลทดสอบความปลอดภัยไม่ใช่เงื่อนไข ดูที่แท็บของตัวเอง)';
-    const list = rows.filter((r) => (tab ? r.keys.includes(tab) : r.required)
-      && (!q || [r.station_name, r.app_no, r.office, r.province, r.cpo_short].some((v) => String(v || '').toLowerCase().includes(q))))
-      .map((r) => ({ r, age: ageOf(r, tab) })).sort((x, y) => y.age.days - x.age.days || x.r.id - y.r.id);
+    const list = rows.filter((r) => !q || [r.station_name, r.app_no, r.office, r.province, r.cpo_short].some((v) => String(v || '').toLowerCase().includes(q)))
+      .map((r) => ({ r, age: ageOf(r) }))
+      .sort((x, y) => Number(y.r.required) - Number(x.r.required) || y.age.days - x.age.days || x.r.id - y.r.id);
+    $('#mwCount').textContent = fmtNum(list.length);
     $('#mwRows').innerHTML = list.length ? list.slice(0, limit).map(({ r, age }) => `<li><a href="#/app/${r.id}">
         ${avatarBox(r.cpo_short, r.station_name)}
         <span class="mw-st"><strong>${esc(r.station_name)}</strong>
           <small>${esc([r.app_no, showArea ? r.office : r.province].filter(Boolean).join(' · '))}</small></span>
-        <span class="mw-todo">${r.keys.filter((k) => (tab ? k === tab || k !== 'safety' : k !== 'safety')).map((k) => `<span class="tag ${k === 'safety' ? '' : 'brand'}${k === tab ? ' cur' : ''}">${icon(TASKS[k].icon, 'i-sm')}${esc(TASKS[k].todo)}</span>`).join('')}</span>
+        <span class="mw-todo">${[...r.keys].sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y)).map((k) => `<span class="tag task-${k}">${icon(TASKS[k].icon, 'i-sm')}${esc(TASKS[k].todo)}</span>`).join('')}</span>
         <span class="mw-age"><b>รอ ${fmtNum(age.days)} วัน</b><small>${age.key === 'low' ? 'ครบเงื่อนไข' : 'ยื่น'} ${fmtDate(age.since)}</small></span>
       </a></li>`).join('')
-      : `<li class="empty">${icon('search')}<div>${q ? 'ไม่พบคำร้องที่ค้นหา' : 'ไม่มีคำร้องในงานนี้'}</div></li>`;
+      : `<li class="empty">${icon('search')}<div>ไม่พบคำร้องที่ค้นหา</div></li>`;
     $('#mwMore').hidden = list.length <= limit;
     $('#mwMore button').textContent = `แสดงเพิ่ม (เหลืออีก ${fmtNum(list.length - limit)} คำร้อง)`;
   };
-  $$('[data-tab]').forEach((btn) => btn.addEventListener('click', () => { state.mwTab = btn.dataset.tab; limit = MW_PAGE; draw(); }));
   let deb;
   $('#mwQ').addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(() => { limit = MW_PAGE; draw(); }, 150); });
   $('#mwMore button').addEventListener('click', () => { limit += MW_PAGE * 4; draw(); });

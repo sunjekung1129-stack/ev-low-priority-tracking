@@ -24,6 +24,13 @@
   --fail: #c2362b;     --fail-bg: #fdecea;    --fail-line: #f4c1bb;
   --off: #6b7280;      --off-bg: #f0f1f4;
 
+  /* ป้ายงานในหน้างานของฉัน (แยกจากสีสถานะ) */
+  --t-pay: #0f766e;   --t-pay-bg: #e6f6f3;  --t-pay-line: #b3e2da;
+  --t-c1: #4338ca;    --t-c1-bg: #eef0ff;   --t-c1-line: #c9cdfa;
+  --t-c2: #be185d;    --t-c2-bg: #fdeef5;   --t-c2-line: #f6c4da;
+  --t-c3: #c2410c;    --t-c3-bg: #fff1e8;   --t-c3-line: #fbd0b5;
+  --t-safe: #475569;  --t-safe-bg: #f1f5f9; --t-safe-line: #d5dde7;
+
   --r-sm: 8px;
   --r: 12px;
   --r-lg: 16px;
@@ -66,7 +73,7 @@ svg.i-lg { width: 22px; height: 22px; }
 .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: .86em; }
 .spacer { flex: 1; }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.stack { display: grid; gap: 16px; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; } /* minmax(0, …) กันเนื้อหากว้างดันหน้าล้นจอมือถือ */
 
 /* =========================================================== shell */
 .shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
@@ -487,7 +494,17 @@ input:disabled { background: var(--surface-2); color: var(--muted); }
 .mw-todo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .mw-todo .tag .i { width: 14px; height: 14px; flex-shrink: 0; }
 .mw-todo .tag { white-space: normal; line-height: 1.4; padding: 3px 9px; }
-.mw-todo .tag.cur { box-shadow: 0 0 0 2px var(--brand-100); font-weight: 600; }
+/* ป้ายงานแต่ละประเภทคนละสี (ไม่ใช้สีสถานะ) — มีไอคอนและข้อความคู่กันเสมอ */
+.tag.task-payment { background: var(--t-pay-bg); color: var(--t-pay); border-color: var(--t-pay-line); }
+.tag.task-c1 { background: var(--t-c1-bg); color: var(--t-c1); border-color: var(--t-c1-line); }
+.tag.task-c2 { background: var(--t-c2-bg); color: var(--t-c2); border-color: var(--t-c2-line); }
+.tag.task-c3 { background: var(--t-c3-bg); color: var(--t-c3); border-color: var(--t-c3-line); }
+.tag.task-low { background: var(--brand-50); color: var(--brand); border-color: var(--brand-200); }
+.tag.task-safety { background: var(--t-safe-bg); color: var(--t-safe); border-color: var(--t-safe-line); }
+/* ปุ่มย้อนกลับในหน้าคำร้อง → รายการคำร้อง (ตัวกรอง/คำค้นเดิมยังอยู่) */
+.back-btn { margin-top: 4px; }
+.mw-all { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-strong); font-weight: 600; box-shadow: var(--shadow-sm); }
+.mw-all .n { color: var(--brand); }
 .mw-age { display: grid; text-align: right; }
 .mw-age b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mw-more { padding: 12px 22px 16px; border-top: 1px solid var(--border); }
@@ -586,6 +603,7 @@ table.tbl th, table.tbl td { padding-left: 14px; padding-right: 14px; }
 .contract-check.on small { color: inherit; opacity: .8; }
 .sap-form input[type=date]:disabled { background: var(--bg); cursor: not-allowed; }
 .todo-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.todo-list .tag { white-space: normal; line-height: 1.4; padding: 3px 9px; } /* ข้อความยาวขึ้นบรรทัดใหม่บนมือถือ */
 
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 .tabs { display: flex; gap: 4px; padding: 0 18px; border-bottom: 1px solid var(--border); overflow-x: auto; }
@@ -927,7 +945,7 @@ dialog .dlg-actions { display: flex; gap: 8px; justify-content: flex-end; margin
 .st-note { font-size: .74rem; line-height: 1.35; color: var(--muted); margin-top: 3px; max-width: 150px; }
 
 @media (max-width: 1180px) {
-  .detail-grid { grid-template-columns: 1fr; }
+  .detail-grid { grid-template-columns: minmax(0, 1fr); }
   .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fact:nth-child(4) { padding-left: 0; border-left: 0; }
   .sap-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
